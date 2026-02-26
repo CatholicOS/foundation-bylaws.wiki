@@ -28,9 +28,8 @@ proposal through to the published bylaws on the website.
    pattern when `BYLAWS.md` is modified.
 
 2. **Edit `BYLAWS.md`** with the proposed changes.
-   - Increment the `Version:` MINOR number (e.g. `1.0` → `1.1`).
-   - Do **not** update the `Last Amended:` date yet — the tagging script
-     handles that automatically.
+   - Do **not** update the `Version:` or `Last Amended:` fields — the merge
+     script sets these automatically from the tag.
    - Optionally update `CHANGELOG.md`.
 
 3. **Do not modify any other files** in the amendment branch. CI enforces
@@ -69,47 +68,41 @@ proposal through to the published bylaws on the website.
 
 ---
 
-## Phase 3 — Merge
+## Phase 3 — Merge, tag, and deploy
 
-9. **Merge the PR** into `main` using a **merge commit** (not squash, not
-   rebase). History rewriting is prohibited on amendment branches.
+9. **Merge and tag** using the npm helper:
 
-   After merge, `main` reflects the newly effective bylaws.
+   ```sh
+   npm run merge -- <PR_NUMBER> <TAG>
+   ```
 
----
+   For example:
 
-## Phase 4 — Tag and deploy
+   ```sh
+   npm run merge -- 7 v1.1
+   ```
 
-10. **Pull the updated `main` branch**:
+   This command automates the entire merge-and-tag flow:
+   - Checks out the PR branch and updates `BYLAWS.md` — sets `Last Amended:`
+     to today and `Version:` to match the tag
+   - Pushes the update commit to the PR branch
+   - Waits for CI checks to pass
+   - Merges the PR into `main` using a merge commit (no squash/rebase)
+   - Updates local `main` and deletes the amendment branch
+   - Creates an annotated tag and pushes it to origin
 
-    ```sh
-    git checkout main && git pull
-    ```
+   If you want to merge without tagging (e.g. to tag later), omit the tag:
 
-11. **Create the version tag** using the npm helper:
+   ```sh
+   npm run merge -- 7
+   ```
 
-    ```sh
-    npm run tag -- v1.1
-    ```
-
-    This command:
-    - Validates the `vMAJOR.MINOR` tag format
-    - Updates the `Last Amended:` date in `BYLAWS.md` to today
-    - Commits the date change
-    - Creates the git tag
-
-12. **Push the tag**:
-
-    ```sh
-    git push origin main --tags
-    ```
-
-13. **CI validates the tag** automatically:
+10. **CI validates the tag** automatically:
     - Tag name matches `vMAJOR.MINOR` format
     - Tag name matches the `Version:` declared in `BYLAWS.md`
     - `Last Amended:` date matches the tagged commit's date
 
-14. **Deployment triggers automatically** — once governance enforcement
+11. **Deployment triggers automatically** — once governance enforcement
     passes on the tag push, the **Deploy Bylaws to WordPress** workflow:
     - Converts `BYLAWS.md` to HTML via Pandoc
     - Publishes or updates the bylaws page on the WordPress site
@@ -125,9 +118,7 @@ proposal through to the published bylaws on the website.
 [ ] CI checks passing (lint, branch name, approval count)
 [ ] Formal approval obtained and recorded in PR
 [ ] 3+ board approvals on the PR
-[ ] PR merged to main (merge commit, no squash/rebase)
-[ ] npm run tag -- vX.Y executed on main
-[ ] Tag pushed to origin
+[ ] npm run merge -- <PR> vX.Y executed
 [ ] CI tag validation passing
 [ ] WordPress deployment confirmed
 ```
@@ -138,21 +129,26 @@ proposal through to the published bylaws on the website.
 
 ### CI fails with "Last Amended date does not match tagged commit date"
 
-The tag was created without using the `npm run tag` script, so the date in
-`BYLAWS.md` is stale. Delete the tag, run `npm run tag -- vX.Y`, and push
-again:
+The tag was created without using `npm run merge` or `npm run tag`, so the
+date in `BYLAWS.md` is stale. Delete the tag, run `npm run tag -- vX.Y` on
+`main`, and push again:
 
 ```sh
 git tag -d vX.Y
 git push origin :refs/tags/vX.Y
 npm run tag -- vX.Y
-git push origin main --tags
+git push origin vX.Y
 ```
 
 ### CI fails with "Tag does not match BYLAWS.md version"
 
 The `Version:` field in `BYLAWS.md` was not incremented to match the tag.
 Go back and amend the version in a new commit before tagging.
+
+### `npm run merge` fails with "PR is not open"
+
+The PR may have already been merged or closed. Check its state with
+`gh pr view <PR_NUMBER>`.
 
 ### Bylaws Approval Check fails
 
